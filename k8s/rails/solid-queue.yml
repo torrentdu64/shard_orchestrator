@@ -1,0 +1,54 @@
+solid-queue.yml# k8s/rails/solid-queue.yml
+#
+# Solid Queue worker — uses PostgreSQL directly, no Redis required.
+# Same image as Rails API, just runs `bin/jobs` instead of puma.
+#
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: solid-queue-worker
+  namespace: webhooks
+  labels:
+    app: solid-queue-worker
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: solid-queue-worker
+  template:
+    metadata:
+      labels:
+        app: solid-queue-worker
+    spec:
+      containers:
+        - name: solid-queue
+          image: your-registry/webhook-app:latest
+          command: ["bin/jobs", "start"]
+          envFrom:
+            - secretRef:
+                name: db-credentials
+            - secretRef:
+                name: rails-secrets
+          env:
+            - name: RAILS_ENV
+              value: production
+            - name: RAILS_LOG_TO_STDOUT
+              value: "true"
+          resources:
+            requests:
+              cpu:    "200m"
+              memory: "384Mi"
+            limits:
+              cpu:    "500m"
+              memory: "768Mi"
+
+          # Solid Queue exposes a health check via the supervisor process
+          livenessProbe:
+            exec:
+              command:
+                - sh
+                - -c
+                - "bundle exec rails runner 'SolidQueue::Process.where(\"last_heartbeat_at > ?\", 5.minutes.ago).exists? || exit(1)'"
+            initialDelaySeconds: 30
+            periodSeconds: 30
+            failureThreshold: 3

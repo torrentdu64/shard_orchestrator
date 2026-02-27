@@ -1,0 +1,32 @@
+# k8s/rails/hpa.yml
+#
+# Auto-scale Rails pods based on CPU.
+# During a webhook flood (e.g. Stripe retrying failed events), 
+# K8s will spin up more Rails pods automatically.
+# All new pods connect to the same 3 PG shards — no reconfiguration needed.
+#
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: rails-api-hpa
+  namespace: webhooks
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: rails-api
+  minReplicas: 2
+  maxReplicas: 10
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 60
+    - type: Resource
+      resource:
+        name: memory
+        target:
+          type: Utilization
+          averageUtilization: 75

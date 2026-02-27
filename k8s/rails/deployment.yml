@@ -1,0 +1,112 @@
+# k8s/rails/deployment.yml
+#
+# Rails API — no Redis/Sidekiq references, Solid Queue uses PG directly.
+#
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rails-api
+  namespace: webhooks
+  labels:
+    app: rails-api
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: rails-api
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+
+  template:
+    metadata:
+      labels:
+        app: rails-api
+    spec:
+      # ── Migrations run before pods become ready ────────────────────────────
+      initContainers:
+        - name: migrate
+          image: your-registry/webhook-app:latest
+          imagePullPolicy: Always
+          command:
+            - sh
+            - -c
+            - |
+              rails db:prepare
+              rails db:prepare DATABASE=primary_shard_1
+              rails db:prepare DATABASE=primary_shard_2
+          envFrom:
+            - secretRef:
+                name: db-credentials
+            - secretRef:
+                name: rails-secrets
+          env:
+            - name: RAILS_ENV
+              value: production
+
+      containers:
+        - name: rails
+          image: your-registry/webhook-app:latest
+          imagePullPolicy: Always
+          command: ["bundle", "exec", "puma", "-C", "config/puma.rb"]
+          ports:
+            - containerPort: 3000
+              name: http
+
+          envFrom:
+            - secretRef:
+                name: db-credentials
+            - secretRef:
+                name: rails-secrets
+
+          env:
+            - name: RAILS_ENV
+              value: production
+            - name: RAILS_LOG_TO_STDOUT
+              value: "true"
+            - name: RAILS_MAX_THREADS
+              value: "5"
+            - name: WEB_CONCURRENCY
+              value: "2"
+
+          resources:
+            requests:
+              cpu:    "200m"
+              memory: "512Mi"
+            limits:
+              cpu:    "1000m"
+              memory: "1Gi"
+
+          livenessProbe:
+            httpGet:
+              path: /up
+              port: 3000
+            initialDelaySeconds: 30
+            periodSeconds: 15
+            failureThreshold: 3
+
+          readinessProbe:
+            httpGet:
+              path: /up
+              port: 3000
+            initialDelaySeconds: 10
+            periodSeconds: 5
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: rails-api-service
+  namespace: webhooks
+  labels:
+    app: rails-api
+spec:
+  selector:
+    app: rails-api
+  ports:
+    - port: 80
+      targetPort: 3000
+      name: http
+  type: ClusterIP

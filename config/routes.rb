@@ -11,4 +11,25 @@ Rails.application.routes.draw do
 
   # Defines the root path route ("/")
   # root "posts#index"
+  # ── Webhook endpoints ──────────────────────────────────────────────────────
+  #
+  # POST   /webhooks/stripe          ← receive Stripe events
+  # POST   /webhooks/github          ← receive GitHub events
+  # POST   /webhooks/shopify         ← receive Shopify events
+  # POST   /webhooks/iot             ← receive IoT device events
+  #
+  # GET    /webhooks/stripe/events?source_id=cus_abc123   ← fetch events
+  #
+  # GET    /webhooks/admin/stats               ← stats across all shards
+  # POST   /webhooks/admin/reprocess_failed    ← requeue failed events
+  #
+  scope :webhooks do
+    # Admin routes (defined BEFORE /:source to avoid conflict)
+    get  "admin/stats",            to: "webhooks#stats",             as: :webhook_stats
+    post "admin/reprocess_failed", to: "webhooks#reprocess_failed",  as: :webhook_reprocess
+
+    # Per-source routes
+    get  "/:source/events", to: "webhooks#events",  as: :webhook_events
+    post "/:source",        to: "webhooks#receive", as: :webhook_receive
+  end
 end

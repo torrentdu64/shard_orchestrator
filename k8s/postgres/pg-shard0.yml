@@ -1,0 +1,117 @@
+# k8s/postgres/pg-shard0.yml
+#
+# Shard 0 — "default" shard in Rails configuration.
+# Copy this file for shard1 and shard2, replacing:
+#   - all occurrences of "shard0" → "shard1" / "shard2"
+#   - DB_NAME value
+#
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: pg-shard0
+  namespace: webhooks
+  labels:
+    app: pg-shard0
+    tier: database
+spec:
+  serviceName: pg-shard0-service   # must match the headless Service below
+  replicas: 1
+  selector:
+    matchLabels:
+      app: pg-shard0
+  template:
+    metadata:
+      labels:
+        app: pg-shard0
+        tier: database
+    spec:
+      terminationGracePeriodSeconds: 60
+
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          imagePullPolicy: IfNotPresent
+
+          ports:
+            - containerPort: 5432
+              name: postgres
+
+          env:
+            - name: POSTGRES_DB
+              value: app_shard0
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: db-credentials
+                  key: DB_USERNAME
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: db-credentials
+                  key: DB_PASSWORD
+            # Performance tuning for a dedicated shard
+            - name: POSTGRES_INITDB_ARGS
+              value: "--encoding=UTF8 --locale=en_US.UTF-8"
+
+          volumeMounts:
+            - name: pg-data
+              mountPath: /var/lib/postgresql/data
+            - name: pg-config
+              mountPath: /etc/postgresql/postgresql.conf
+              subPath: postgresql.conf
+
+          resources:
+            requests:
+              cpu:    "250m"
+              memory: "512Mi"
+            limits:
+              cpu:    "1000m"
+              memory: "2Gi"
+
+          # K8s health probes
+          livenessProbe:
+            exec:
+              command: ["pg_isready", "-U", "rails_user", "-d", "app_shard0"]
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            timeoutSeconds: 5
+
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "rails_user", "-d", "app_shard0"]
+            initialDelaySeconds: 5
+            periodSeconds: 5
+
+      volumes:
+        - name: pg-config
+          configMap:
+            name: pg-config
+
+  # Persistent volume per pod — survives pod restarts
+  volumeClaimTemplates:
+    - metadata:
+        name: pg-data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        storageClassName: local-path    # K3s default storage class
+        resources:
+          requests:
+            storage: 20Gi
+
+---
+# Headless Service — Rails resolves "pg-shard0-service" directly to the pod IP.
+apiVersion: v1
+kind: Service
+metadata:
+  name: pg-shard0-service
+  namespace: webhooks
+  labels:
+    app: pg-shard0
+spec:
+  selector:
+    app: pg-shard0
+  ports:
+    - port: 5432
+      targetPort: 5432
+      name: postgres
+  clusterIP: None    # headless — no load balancing, direct pod DNS

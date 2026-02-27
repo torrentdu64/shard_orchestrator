@@ -1,0 +1,40 @@
+# k8s/postgres/pg-configmap.yml
+#
+# PostgreSQL configuration tuned for a webhook workload:
+# lots of small writes, sequential reads per entity.
+#
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: pg-config
+  namespace: webhooks
+data:
+  postgresql.conf: |
+    # Connections
+    max_connections = 100
+
+    # Memory — adjust to your node size (these suit 2Gi limit)
+    shared_buffers        = 512MB
+    effective_cache_size  = 1536MB
+    work_mem              = 16MB
+    maintenance_work_mem  = 128MB
+
+    # Write performance (webhook = write-heavy)
+    wal_level              = replica
+    synchronous_commit     = off       # async commits — faster, tiny data-loss risk on crash
+    checkpoint_completion_target = 0.9
+    wal_buffers            = 16MB
+
+    # Parallelism
+    max_worker_processes       = 4
+    max_parallel_workers       = 4
+    max_parallel_workers_per_gather = 2
+
+    # Logging (useful for debugging shard queries)
+    log_min_duration_statement = 500   # log queries slower than 500ms
+    log_line_prefix            = '%t [%p]: [%l-1] user=%u,db=%d,app=%a,client=%h '
+
+    # Autovacuum (keep JSONB payload column healthy)
+    autovacuum              = on
+    autovacuum_vacuum_scale_factor   = 0.05
+    autovacuum_analyze_scale_factor  = 0.02

@@ -1,0 +1,103 @@
+## k8s/ingress/ingress.yml
+#
+# K3s ships with Traefik as the default ingress controller.
+# This exposes the Rails API externally.
+#
+# Replace "webhooks.yourdomain.com" with your actual domain.
+# For local K3s: use the node IP or configure /etc/hosts.
+#
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: webhooks-ingress
+  namespace: webhooks
+  annotations:
+    # Traefik-specific annotations
+    traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+
+    # Rate limiting — protect webhook endpoints from floods
+    traefik.ingress.kubernetes.io/router.middlewares: webhooks-ratelimit@kubernetescrd
+
+    # Cert-manager for auto TLS (optional, install cert-manager separately)
+    # cert-manager.io/cluster-issuer: letsencrypt-prod
+spec:
+  rules:
+    - host: webhooks.yourdomain.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: rails-api-service
+                port:
+                  number: 80
+
+  tls:
+    - hosts:
+        - webhooks.yourdomain.com
+      secretName: webhooks-tls
+
+---
+# Traefik rate-limit middleware (protect /webhooks from abuse)
+apiVersion: traefik.containo.us/v1alpha1
+kind: Middleware
+metadata:
+  name: ratelimit
+  namespace: webhooks
+spec:
+  rateLimit:
+    average: 100    # 100 req/sec average
+    burst: 200      # allow short bursts up to 200 k8s/ingress/ingress.yml
+#
+# K3s ships with Traefik as the default ingress controller.
+# This exposes the Rails API externally.
+#
+# Replace "webhooks.yourdomain.com" with your actual domain.
+# For local K3s: use the node IP or configure /etc/hosts.
+#
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: webhooks-ingress
+  namespace: webhooks
+  annotations:
+    # Traefik-specific annotations
+    traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+
+    # Rate limiting — protect webhook endpoints from floods
+    traefik.ingress.kubernetes.io/router.middlewares: webhooks-ratelimit@kubernetescrd
+
+    # Cert-manager for auto TLS (optional, install cert-manager separately)
+    # cert-manager.io/cluster-issuer: letsencrypt-prod
+spec:
+  rules:
+    - host: webhooks.yourdomain.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: rails-api-service
+                port:
+                  number: 80
+
+  tls:
+    - hosts:
+        - webhooks.yourdomain.com
+      secretName: webhooks-tls
+
+---
+# Traefik rate-limit middleware (protect /webhooks from abuse)
+apiVersion: traefik.containo.us/v1alpha1
+kind: Middleware
+metadata:
+  name: ratelimit
+  namespace: webhooks
+spec:
+  rateLimit:
+    average: 100    # 100 req/sec average
+    burst: 200      # allow short bursts up to 200

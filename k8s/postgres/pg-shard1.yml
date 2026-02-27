@@ -1,0 +1,87 @@
+# k8s/postgres/pg-shard1.yml
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: pg-shard1
+  namespace: webhooks
+  labels:
+    app: pg-shard1
+    tier: database
+spec:
+  serviceName: pg-shard1-service
+  replicas: 1
+  selector:
+    matchLabels:
+      app: pg-shard1
+  template:
+    metadata:
+      labels:
+        app: pg-shard1
+        tier: database
+    spec:
+      terminationGracePeriodSeconds: 60
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 5432
+              name: postgres
+          env:
+            - name: POSTGRES_DB
+              value: app_shard1
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: db-credentials
+                  key: DB_USERNAME
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: db-credentials
+                  key: DB_PASSWORD
+          volumeMounts:
+            - name: pg-data
+              mountPath: /var/lib/postgresql/data
+          resources:
+            requests:
+              cpu:    "250m"
+              memory: "512Mi"
+            limits:
+              cpu:    "1000m"
+              memory: "2Gi"
+          livenessProbe:
+            exec:
+              command: ["pg_isready", "-U", "rails_user", "-d", "app_shard1"]
+            initialDelaySeconds: 30
+            periodSeconds: 10
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "rails_user", "-d", "app_shard1"]
+            initialDelaySeconds: 5
+            periodSeconds: 5
+  volumeClaimTemplates:
+    - metadata:
+        name: pg-data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        storageClassName: local-path
+        resources:
+          requests:
+            storage: 20Gi
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: pg-shard1-service
+  namespace: webhooks
+  labels:
+    app: pg-shard1
+spec:
+  selector:
+    app: pg-shard1
+  ports:
+    - port: 5432
+      targetPort: 5432
+  clusterIP: None
