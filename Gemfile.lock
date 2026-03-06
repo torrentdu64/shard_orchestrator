@@ -1,3 +1,12 @@
+GIT
+  remote: https://github.com/basecamp/activerecord-tenanted.git
+  revision: 30a888a1c890f180f7a1a92b7743c19e344536f3
+  specs:
+    activerecord-tenanted (0.6.0)
+      activerecord (>= 8.1.beta)
+      railties (>= 8.1.beta)
+      zeitwerk
+
 GEM
   remote: https://rubygems.org/
   specs:
@@ -388,6 +397,7 @@ PLATFORMS
   x86_64-linux-musl
 
 DEPENDENCIES
+  activerecord-tenanted!
   bootsnap
   brakeman
   bundler-audit
@@ -423,6 +433,7 @@ CHECKSUMS
   activejob (8.1.2) sha256=908dab3713b101859536375819f4156b07bdf4c232cc645e7538adb9e302f825
   activemodel (8.1.2) sha256=e21358c11ce68aed3f9838b7e464977bc007b4446c6e4059781e1d5c03bcf33e
   activerecord (8.1.2) sha256=acfbe0cadfcc50fa208011fe6f4eb01cae682ebae0ef57145ba45380c74bcc44
+  activerecord-tenanted (0.6.0)
   activestorage (8.1.2) sha256=8a63a48c3999caeee26a59441f813f94681fc35cc41aba7ce1f836add04fba76
   activesupport (8.1.2) sha256=88842578ccd0d40f658289b0e8c842acfe9af751afee2e0744a7873f50b6fdae
   addressable (2.8.8) sha256=7c13b8f9536cf6364c03b9d417c19986019e28f7c00ac8132da4eb0fe393b057

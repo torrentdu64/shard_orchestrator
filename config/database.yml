@@ -1,74 +1,150 @@
 # config/database.yml
-
 default: &default
   adapter: postgresql
   encoding: unicode
   pool: <%= ENV.fetch("RAILS_MAX_THREADS") { 5 } %>
-  host: 127.0.0.1
-  port: 5432
-  username: postgres
 
-# ─── DEVELOPMENT ─────────────────────────────────────────────────────────────
-
+# ─── DEVELOPMENT ──────────────────────────────────────────────────────────────
 development:
-  primary: &development_primary
+  # Global (non-tenanted): tenant registry, users, billing
+  global:
     <<: *default
-    database: shard_orchestrator_development
+    host:     127.0.0.1
+    port:     5432
+    username: postgres
+    database: shard_orchestrator_development_global
+    migrations_paths: db/migrate/global
 
-  primary_shard_1:
-    <<: *default
-    database: shard_orchestrator_development_shard1
-
-  primary_shard_2:
-    <<: *default
-    database: shard_orchestrator_development_shard2
-
-# ─── TEST ─────────────────────────────────────────────────────────────────────
-
-test:
+  # Tenanted: one DB per tenant, dynamically resolved at runtime.
+  # The %{tenant} placeholder is filled by activerecord-tenanted.
+  # In development, all tenant DBs live on localhost under a naming convention.
   primary:
     <<: *default
-    database: shard_orchestrator_test
+    host:     127.0.0.1
+    port:     5432
+    username: postgres
+    database: "shard_orchestrator_development_%{tenant}"
+    tenanted: true
+    max_connection_pools: 10   # keep low in dev — one pool per tenant you connect to
 
-  primary_shard_1:
+  # Solid Cache / Queue / Cable stay global (non-tenanted)
+  cache:
     <<: *default
-    database: shard_orchestrator_test_shard1
+    host:     127.0.0.1
+    port:     5432
+    username: postgres
+    database: shard_orchestrator_development_cache
+    migrations_paths: db/cache_migrate
 
-  primary_shard_2:
+  queue:
     <<: *default
-    database: shard_orchestrator_test_shard2
+    host:     127.0.0.1
+    port:     5432
+    username: postgres
+    database: shard_orchestrator_development_queue
+    migrations_paths: db/queue_migrate
 
-# ─── PRODUCTION ───────────────────────────────────────────────────────────────
-
-production:
-  primary: &primary_production
+  cable:
     <<: *default
-    database: shard_orchestrator_production
-    host:     <%= ENV.fetch("DB_PRIMARY_HOST", "pg-shard0-service") %>
-    username: <%= ENV.fetch("DB_USERNAME", "postgres") %>
-    password: <%= ENV["SHARD_ORCHESTRATOR_DATABASE_PASSWORD"] %>
+    host:     127.0.0.1
+    port:     5432
+    username: postgres
+    database: shard_orchestrator_development_cable
+    migrations_paths: db/cable_migrate
 
-  primary_shard_1:
-    <<: *primary_production
-    database: <%= ENV.fetch("DB_SHARD1_NAME", "shard_orchestrator_production_shard1") %>
-    host:     <%= ENV.fetch("DB_SHARD1_HOST", "pg-shard1-service") %>
+# ─── TEST ─────────────────────────────────────────────────────────────────────
+test:
+  # Global (non-tenanted)
+  global:
+    <<: *default
+    host:     127.0.0.1
+    port:     5432
+    username: postgres
+    database: shard_orchestrator_test_global
+    migrations_paths: db/migrate/global
 
-  primary_shard_2:
-    <<: *primary_production
-    database: <%= ENV.fetch("DB_SHARD2_NAME", "shard_orchestrator_production_shard2") %>
-    host:     <%= ENV.fetch("DB_SHARD2_HOST", "pg-shard2-service") %>
+  # Tenanted: the gem's test helper will automatically use a "test-tenant" shard.
+  # In a parallel test suite it uses "test-tenant-N" (one per worker).
+  primary:
+    <<: *default
+    host:     127.0.0.1
+    port:     5432
+    username: postgres
+    database: "shard_orchestrator_test_%{tenant}"
+    tenanted: true
+    max_connection_pools: 5    # one per parallel worker is enough
 
   cache:
-    <<: *primary_production
+    <<: *default
+    host:     127.0.0.1
+    port:     5432
+    username: postgres
+    database: shard_orchestrator_test_cache
+    migrations_paths: db/cache_migrate
+
+  queue:
+    <<: *default
+    host:     127.0.0.1
+    port:     5432
+    username: postgres
+    database: shard_orchestrator_test_queue
+    migrations_paths: db/queue_migrate
+
+  cable:
+    <<: *default
+    host:     127.0.0.1
+    port:     5432
+    username: postgres
+    database: shard_orchestrator_test_cable
+    migrations_paths: db/cable_migrate
+
+# ─── PRODUCTION ───────────────────────────────────────────────────────────────
+production:
+  global:
+    <<: *default
+    host:     <%= ENV.fetch("DB_GLOBAL_HOST", "pg-global-service") %>
+    port:     5432
+    username: <%= ENV.fetch("DB_USERNAME", "postgres") %>
+    password: <%= ENV["SHARD_ORCHESTRATOR_DATABASE_PASSWORD"] %>
+    database: shard_orchestrator_production_global
+    migrations_paths: db/migrate/global
+
+  # In production the host is NOT static — it is resolved at runtime
+  # from TenantRegistry#db_host by the initializer in config/initializers/tenanting.rb.
+  # The database name here is a fallback template only.
+  primary:
+    <<: *default
+    host:     placeholder      # overridden dynamically — never used directly
+    port:     5432
+    username: <%= ENV.fetch("DB_USERNAME", "postgres") %>
+    password: <%= ENV["SHARD_ORCHESTRATOR_DATABASE_PASSWORD"] %>
+    database: "shard_orchestrator_production_%{tenant}"
+    tenanted: true
+    max_connection_pools: 100
+
+  cache:
+    <<: *default
+    host:     <%= ENV.fetch("DB_GLOBAL_HOST", "pg-global-service") %>
+    port:     5432
+    username: <%= ENV.fetch("DB_USERNAME", "postgres") %>
+    password: <%= ENV["SHARD_ORCHESTRATOR_DATABASE_PASSWORD"] %>
     database: shard_orchestrator_production_cache
     migrations_paths: db/cache_migrate
 
   queue:
-    <<: *primary_production
+    <<: *default
+    host:     <%= ENV.fetch("DB_GLOBAL_HOST", "pg-global-service") %>
+    port:     5432
+    username: <%= ENV.fetch("DB_USERNAME", "postgres") %>
+    password: <%= ENV["SHARD_ORCHESTRATOR_DATABASE_PASSWORD"] %>
     database: shard_orchestrator_production_queue
     migrations_paths: db/queue_migrate
 
   cable:
-    <<: *primary_production
+    <<: *default
+    host:     <%= ENV.fetch("DB_GLOBAL_HOST", "pg-global-service") %>
+    port:     5432
+    username: <%= ENV.fetch("DB_USERNAME", "postgres") %>
+    password: <%= ENV["SHARD_ORCHESTRATOR_DATABASE_PASSWORD"] %>
     database: shard_orchestrator_production_cable
     migrations_paths: db/cable_migrate
