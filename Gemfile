@@ -41,7 +41,10 @@ gem "thruster", require: false
 gem "image_processing", "~> 1.2"
 
 # multi tenant database
-gem "activerecord-tenanted", github: "basecamp/activerecord-tenanted"
+# gem "activerecord-tenanted", github: "basecamp/activerecord-tenanted"
+
+# You'll also need kubeclient to call the k8s API from Rails
+gem "kubeclient", "~> 4.11"
 
 group :development, :test do
   # See https://guides.rubyonrails.org/debugging_rails_applications.html#debugging-with-the-debug-gem

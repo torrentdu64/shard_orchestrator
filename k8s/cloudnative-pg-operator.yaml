@@ -1,0 +1,26 @@
+# Install the CloudNativePG operator (apply once per cluster)
+# kubectl apply -f https://raw.githubusercontent.com/cloudnative-pg/cloudnative-pg/release-1.23/releases/cnpg-1.23.0.yaml
+#
+# Then apply this RBAC so your Rails pod can manage Cluster resources:
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: shard-orchestrator-cnpg
+rules:
+  - apiGroups: ["postgresql.cnpg.io"]
+    resources: ["clusters"]
+    verbs:     ["get", "list", "create", "delete", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: shard-orchestrator-cnpg-binding
+subjects:
+  - kind: ServiceAccount
+    name: shard-orchestrator
+    namespace: default
+roleRef:
+  kind:     ClusterRole
+  name:     shard-orchestrator-cnpg
+  apiGroup: rbac.authorization.k8s.io

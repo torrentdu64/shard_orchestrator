@@ -1,4 +1,3 @@
-Fetching https://github.com/basecamp/activerecord-tenanted.git
 class CreateTenantRegistries < ActiveRecord::Migration[8.1]
   def change
     create_table :tenant_registries do |t|

@@ -1,4 +1,3 @@
-# config/database.yml
 default: &default
   adapter: postgresql
   encoding: unicode
@@ -6,7 +5,7 @@ default: &default
 
 # ─── DEVELOPMENT ──────────────────────────────────────────────────────────────
 development:
-  # Global (non-tenanted): tenant registry, users, billing
+  # Non-tenanted: tenant registry, users, billing
   global:
     <<: *default
     host:     127.0.0.1
@@ -15,19 +14,15 @@ development:
     database: shard_orchestrator_development_global
     migrations_paths: db/migrate/global
 
-  # Tenanted: one DB per tenant, dynamically resolved at runtime.
-  # The %{tenant} placeholder is filled by activerecord-tenanted.
-  # In development, all tenant DBs live on localhost under a naming convention.
+  # Primary tenant shard — also used as the default connection
+  # Additional shards are registered dynamically at runtime by ShardRegistry
   primary:
     <<: *default
     host:     127.0.0.1
     port:     5432
     username: postgres
-    database: "shard_orchestrator_development_%{tenant}"
-    tenanted: true
-    max_connection_pools: 10   # keep low in dev — one pool per tenant you connect to
+    database: shard_orchestrator_development
 
-  # Solid Cache / Queue / Cable stay global (non-tenanted)
   cache:
     <<: *default
     host:     127.0.0.1
@@ -54,7 +49,6 @@ development:
 
 # ─── TEST ─────────────────────────────────────────────────────────────────────
 test:
-  # Global (non-tenanted)
   global:
     <<: *default
     host:     127.0.0.1
@@ -63,16 +57,12 @@ test:
     database: shard_orchestrator_test_global
     migrations_paths: db/migrate/global
 
-  # Tenanted: the gem's test helper will automatically use a "test-tenant" shard.
-  # In a parallel test suite it uses "test-tenant-N" (one per worker).
   primary:
     <<: *default
     host:     127.0.0.1
     port:     5432
     username: postgres
-    database: "shard_orchestrator_test_%{tenant}"
-    tenanted: true
-    max_connection_pools: 5    # one per parallel worker is enough
+    database: shard_orchestrator_test
 
   cache:
     <<: *default
@@ -109,18 +99,13 @@ production:
     database: shard_orchestrator_production_global
     migrations_paths: db/migrate/global
 
-  # In production the host is NOT static — it is resolved at runtime
-  # from TenantRegistry#db_host by the initializer in config/initializers/tenanting.rb.
-  # The database name here is a fallback template only.
   primary:
     <<: *default
-    host:     placeholder      # overridden dynamically — never used directly
+    host:     <%= ENV.fetch("DB_GLOBAL_HOST", "pg-global-service") %>
     port:     5432
     username: <%= ENV.fetch("DB_USERNAME", "postgres") %>
     password: <%= ENV["SHARD_ORCHESTRATOR_DATABASE_PASSWORD"] %>
-    database: "shard_orchestrator_production_%{tenant}"
-    tenanted: true
-    max_connection_pools: 100
+    database: shard_orchestrator_production
 
   cache:
     <<: *default

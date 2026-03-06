@@ -10,9 +10,21 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_02_27_134445) do
+ActiveRecord::Schema[8.1].define(version: 2026_03_06_170900) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
+
+  create_table "tenant_registries", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.string "db_host"
+    t.string "db_name"
+    t.integer "db_port", default: 5432
+    t.string "k8s_resource"
+    t.string "slug", null: false
+    t.string "status", default: "provisioning", null: false
+    t.datetime "updated_at", null: false
+    t.index ["slug"], name: "index_tenant_registries_on_slug", unique: true
+  end
 
   create_table "webhook_events", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.datetime "created_at", null: false
