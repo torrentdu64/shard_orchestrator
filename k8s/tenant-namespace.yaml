@@ -1,0 +1,7 @@
+# Namespace that all dynamically provisioned tenant Postgres clusters live in
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: tenants
+  labels:
+    app.kubernetes.io/managed-by: shard-orchestrator

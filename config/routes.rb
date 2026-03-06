@@ -11,6 +11,8 @@ Rails.application.routes.draw do
 
   # Defines the root path route ("/")
   # root "posts#index"
+  resources :tenants, only: [ :create, :show ]
+
   # ── Webhook endpoints ──────────────────────────────────────────────────────
   #
   # POST   /webhooks/stripe          ← receive Stripe events
